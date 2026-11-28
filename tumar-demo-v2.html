@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тумар — демо безопасного стирания</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#171b23; --panel2:#1e2430; --line:#2b3342;
+    --text:#eef1f6; --muted:#98a2b5;
+    --red:#ff4d5e; --gold:#f2b84b; --teal:#2ee6c5; --green:#5be584; --calm:#6aa7ff;
+    --glow:rgba(106,167,255,.16);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;
+    background:radial-gradient(1200px 650px at 50% -10%,var(--glow),transparent 70%),var(--bg);transition:background 1.2s}
+  body.s1{--glow:rgba(255,77,94,.20)}
+  body.s2{--glow:rgba(46,230,197,.18)}
+  body.s3{--glow:rgba(91,229,132,.18)}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 36px}
+  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  h1{font-size:clamp(20px,3.2vw,30px);margin:0}
+  h1 span{color:var(--teal)}
+  .badge{font-size:12px;font-weight:800;letter-spacing:.5px;color:#1b1300;background:var(--gold);padding:6px 12px;border-radius:999px}
+
+  /* audio bar */
+  .audio{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+  .audio button{flex:0 0 auto;padding:7px 12px;font-size:13px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px}
+  .audio input[type=range]{width:110px;accent-color:var(--teal)}
+  #aState{margin-left:auto}
+  .hint{color:var(--gold);font-weight:700}
+
+  .stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 16px}
+  .st{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);transition:.35s}
+  .st b{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;opacity:.8;margin-bottom:2px}
+  .st.done{color:var(--text);border-color:#3a4458}
+  .st.active{color:var(--text);border-color:var(--teal);box-shadow:0 0 0 1px var(--teal) inset,0 0 22px rgba(46,230,197,.18)}
+  @media(max-width:620px){.stepper{grid-template-columns:repeat(2,1fr)}}
+
+  .stage{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+  @media(max-width:860px){.stage{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;position:relative;overflow:hidden}
+  .panel h2{font-size:13px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:700}
+
+  .area{min-height:430px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px}
+  body.s1 .area{background:radial-gradient(circle at 50% 100%,rgba(255,77,94,.12),transparent 70%)}
+
+  /* receipt */
+  .receipt{width:100%;max-width:350px;background:#fff;color:#1c1f26;border-radius:14px;padding:16px 18px 14px;position:relative;overflow:hidden;
+    box-shadow:0 18px 50px rgba(0,0,0,.45);
+    transition:transform .8s cubic-bezier(.6,-0.2,.4,1.2),opacity .8s,filter .8s}
+  .receipt::after{content:"ТЕСТ • ТЕСТ • ТЕСТ • ТЕСТ • ТЕСТ • ТЕСТ";position:absolute;inset:-20% -30%;display:flex;align-items:center;justify-content:center;
+    text-align:center;font-weight:800;font-size:30px;line-height:2.4;color:rgba(220,40,60,.09);transform:rotate(-24deg);pointer-events:none;word-spacing:18px}
+  .rc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .logo{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
+  .logo i{width:22px;height:22px;border-radius:6px;background:#8a93a6;display:inline-block}
+  .rc-tag{font-size:10px;font-weight:800;color:#b3162a;border:1.5px solid #b3162a;padding:3px 6px;border-radius:6px}
+  .rc-title{font-size:12px;color:#667085;margin-bottom:4px}
+  .rc-ok{text-align:center;margin:6px 0 8px}
+  .rc-ok .amount{font-size:30px;font-weight:800}
+  .rc-ok small{color:#5b6475}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed #d4d9e3;font-size:12.5px}
+  .row span:first-child{color:#667085;white-space:nowrap}
+  .row span:last-child{text-align:right}
+  .rc-foot{margin-top:8px;font-size:10px;font-weight:800;color:#b3162a;text-align:center;letter-spacing:.3px}
+  .receipt.gone{transform:translateY(-50px) scale(.65) rotate(-6deg);opacity:0;filter:blur(6px);pointer-events:none}
+
+  /* trace */
+  .trace{position:absolute;left:50%;bottom:16px;transform:translateX(-50%) scale(.9);width:min(90%,340px);
+    background:rgba(12,14,19,.94);border:1.5px dashed var(--red);border-radius:12px;padding:12px 14px;
+    font-family:ui-monospace,Consolas,monospace;font-size:13px;opacity:0;pointer-events:none;transition:.6s;overflow:hidden}
+  .trace.show{opacity:1;transform:translateX(-50%) scale(1)}
+  .trace .cap{font-family:system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--red);margin-bottom:6px}
+  .trace .ln{display:block;white-space:nowrap;color:#e7ecf5;min-height:1.35em;transition:opacity .4s}
+  .trace.enc{border-color:var(--teal)} .trace.enc .cap,.trace.enc .ln{color:var(--teal)}
+  .trace.wiped{border-color:var(--green);border-style:solid} .trace.wiped .cap{color:var(--green)}
+  .trace.wiped .ln{color:var(--green)}
+  .sweep{position:absolute;top:0;bottom:0;left:-30%;width:30%;display:none;border-right:3px solid #fff;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.85))}
+  .sweep.run{display:block;animation:sweep 2s linear forwards}
+  @keyframes sweep{to{left:100%}}
+
+  .tumar{position:absolute;left:50%;bottom:70px;width:128px;height:128px;margin-left:-64px;opacity:0;pointer-events:none;
+    filter:drop-shadow(0 0 18px rgba(46,230,197,.75))}
+  .tumar.drop{animation:tdrop 1.3s cubic-bezier(.3,1.4,.5,1) forwards}
+  @keyframes tdrop{0%{opacity:0;transform:translateY(-300px) scale(1.5) rotate(-20deg)}
+    55%{opacity:1;transform:translateY(0) scale(.95) rotate(4deg)}
+    75%{transform:translateY(-6px) scale(1.06)}
+    100%{opacity:1;transform:translateY(0) scale(.9)}}
+  .tumar.hide{opacity:0;transition:.6s;animation:none}
+  .tumar.pulse{animation:tpulse 1.2s ease-in-out infinite}
+  @keyframes tpulse{50%{filter:drop-shadow(0 0 30px rgba(46,230,197,1))}}
+
+  .eraser{position:absolute;bottom:60px;left:-100px;width:90px;opacity:0;pointer-events:none;z-index:3}
+  .eraser.run{opacity:1;animation:eras 2s linear forwards}
+  @keyframes eras{to{left:calc(100% + 10px)}}
+
+  /* outsiders */
+  .eyes{position:absolute;top:10px;right:12px;width:130px;opacity:0;transform:translateY(-20px);transition:.8s}
+  .hand{position:absolute;right:10px;bottom:-90px;width:90px;opacity:0;transition:1s}
+  .area.threat .eyes{opacity:1;transform:none;animation:look 2.6s infinite ease-in-out}
+  .area.threat .hand{opacity:1;bottom:-6px;animation:reach 2s infinite ease-in-out}
+  @keyframes look{0%,100%{translate:-6px 0}50%{translate:6px 0}}
+  @keyframes reach{0%,100%{translate:0 0}50%{translate:-10px -14px}}
+  .area.safe .eyes{opacity:.15;filter:grayscale(1)} .area.safe .hand{opacity:0;bottom:-90px}
+  .eyes{transition:.8s}
+  .warn{position:absolute;top:12px;left:12px;font-size:12px;font-weight:800;color:var(--red);background:rgba(255,77,94,.12);
+    border:1px solid var(--red);border-radius:8px;padding:5px 8px;opacity:0;transition:.6s}
+  .area.threat .warn{opacity:1}
+
+  .legend{display:grid;gap:10px}
+  .lg{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;line-height:1.35}
+  .lg svg{flex:0 0 46px}
+  .lg b{display:block}
+  .status{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:14px;line-height:1.45}
+  .status strong{display:block;margin-bottom:2px}
+  .summary{display:none;margin-top:12px;border:1px solid var(--green);background:rgba(91,229,132,.08);border-radius:12px;padding:12px 14px;font-size:14px}
+  .summary.show{display:block;animation:pop .6s}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}}
+  .summary strong{display:block;color:var(--green)}
+  .summary ul{list-style:none;padding:0;margin:8px 0 0}
+  .summary li{padding:2px 0}
+  .summary li::before{content:"✓ ";color:var(--green);font-weight:800}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .controls button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;color:#0b0e13;transition:.2s;flex:1 1 200px}
+  .controls button:disabled{opacity:.28;cursor:not-allowed;filter:grayscale(.6)}
+  .controls button:not(:disabled):hover{transform:translateY(-2px)}
+  .b-del{background:var(--red);color:#fff} .b-tum{background:var(--teal)} .b-era{background:var(--gold)}
+  .b-rst{background:transparent!important;color:var(--text)!important;border:1px solid var(--line)!important;flex:0 1 160px!important}
+  .note{margin-top:14px;font-size:12px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Тумар <span>•</span> безопасное стирание следов</h1>
+    <div class="badge">УСЛОВНЫЙ ТЕСТОВЫЙ ПРИМЕР • ВЫМЫШЛЕННЫЕ ДАННЫЕ</div>
+  </header>
+
+  <div class="audio">
+    <button id="bMute" type="button" aria-pressed="false">🔊 Звук: вкл</button>
+    <label>Громкость <input id="vol" type="range" min="0" max="100" value="35"></label>
+    <span class="hint" id="aHint">Нажмите в любом месте — включится музыка</span>
+    <span id="aState"></span>
+  </div>
+
+  <div class="stepper" id="stepper">
+    <div class="st active"><b>Шаг 1</b>До удаления</div>
+    <div class="st"><b>Шаг 2</b>После Delete</div>
+    <div class="st"><b>Шаг 3</b>Зашифровано Тумаром</div>
+    <div class="st"><b>Шаг 4</b>Стёрто (После)</div>
+  </div>
+
+  <div class="stage">
+    <section class="panel">
+      <h2>Песочница (симуляция, без доступа к диску и банку)</h2>
+      <div class="area" id="area">
+        <div class="warn">⚠ ПОСТОРОННИЕ ЛИЦА РЯДОМ</div>
+
+        <div class="receipt" id="receipt">
+          <div class="rc-top">
+            <div class="logo"><i></i>ТЕСТ-БАНК</div>
+            <div class="rc-tag">ТЕСТ</div>
+          </div>
+          <div class="rc-title">Квитанция о переводе (пример)</div>
+          <div class="rc-ok"><div class="amount">12 500 ₸</div><small>Перевод выполнен</small></div>
+          <div class="row"><span>Отправитель</span><span>Айдар Сатпаев</span></div>
+          <div class="row"><span>ИИН</span><span>000000000000 [ТЕСТОВЫЕ ДАННЫЕ]</span></div>
+          <div class="row"><span>№ операции</span><span>TEST-000-4821</span></div>
+          <div class="row"><span>Дата</span><span>01.01.2026 12:00</span></div>
+          <div class="rc-foot">УСЛОВНЫЙ ТЕСТОВЫЙ ПРИМЕР • ВЫМЫШЛЕННЫЕ ДАННЫЕ</div>
+        </div>
+
+        <div class="trace" id="trace">
+          <div class="cap" id="tcap">⚠ остаточный след</div>
+          <span class="ln" id="l1">имя: Айдар Сатпаев</span>
+          <span class="ln" id="l2">ИИН: 000000000000</span>
+          <span class="ln" id="l3">№: TEST-000-4821</span>
+          <span class="ln" id="l4">сумма: 12 500 ₸</span>
+          <div class="sweep" id="sweep"></div>
+        </div>
+
+        <svg class="tumar" id="tumar" viewBox="0 0 120 120" aria-hidden="true">
+          <polygon points="60,6 112,98 8,98" fill="#12313a" stroke="#2ee6c5" stroke-width="5" stroke-linejoin="round"/>
+          <polygon points="60,28 94,88 26,88" fill="none" stroke="#f2b84b" stroke-width="3" stroke-dasharray="6 5"/>
+          <circle cx="60" cy="66" r="13" fill="#2ee6c5"/>
+          <rect x="54" y="62" width="12" height="11" rx="2" fill="#0e1116"/>
+          <path d="M56 62v-4a4 4 0 0 1 8 0v4" fill="none" stroke="#0e1116" stroke-width="3"/>
+        </svg>
+
+        <svg class="eraser" id="eraser" viewBox="0 0 84 44" aria-hidden="true">
+          <g transform="rotate(-12 42 22)">
+            <rect x="4" y="8" width="76" height="28" rx="6" fill="#f2b84b"/>
+            <rect x="4" y="8" width="30" height="28" rx="6" fill="#ff7a8a"/>
+            <rect x="34" y="8" width="3" height="28" fill="#0e1116" opacity=".3"/>
+          </g>
+        </svg>
+
+        <svg class="eyes" viewBox="0 0 120 56" aria-label="Глаза посторонних">
+          <ellipse cx="32" cy="28" rx="26" ry="18" fill="#fff"/><circle cx="36" cy="28" r="10" fill="#c1121f"/><circle cx="36" cy="28" r="4" fill="#000"/>
+          <ellipse cx="88" cy="28" rx="26" ry="18" fill="#fff"/><circle cx="92" cy="28" r="10" fill="#c1121f"/><circle cx="92" cy="28" r="4" fill="#000"/>
+          <path d="M4 12 L58 22 M116 12 L62 22" stroke="#0e1116" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+        <svg class="hand" viewBox="0 0 70 80" aria-label="Тёмная рука">
+          <path d="M14 78V44l-6-14a4 4 0 0 1 7-3l5 8V10a4 4 0 0 1 8 0v22V6a4 4 0 0 1 8 0v26V10a4 4 0 0 1 8 0v26V18a4 4 0 0 1 8 0v34c0 14-6 26-14 26z" fill="#222733" stroke="#ff4d5e" stroke-width="2"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Что есть что</h2>
+      <div class="legend">
+        <div class="lg">
+          <svg width="46" height="30" viewBox="0 0 120 56"><ellipse cx="32" cy="28" rx="26" ry="18" fill="#fff"/><circle cx="36" cy="28" r="10" fill="#c1121f"/><ellipse cx="88" cy="28" rx="26" ry="18" fill="#fff"/><circle cx="92" cy="28" r="10" fill="#c1121f"/></svg>
+          <div><b style="color:var(--red)">Тёмная рука и глаза</b>посторонние лица, которые могут заметить или прочитать след</div>
+        </div>
+        <div class="lg">
+          <svg width="46" height="46" viewBox="0 0 120 120"><polygon points="60,6 112,98 8,98" fill="#12313a" stroke="#2ee6c5" stroke-width="7"/></svg>
+          <div><b style="color:var(--teal)">Тумар</b>шифрование и недоступность: след становится нечитаемым</div>
+        </div>
+        <div class="lg">
+          <svg width="46" height="30" viewBox="0 0 84 44"><rect x="4" y="8" width="76" height="28" rx="6" fill="#f2b84b"/><rect x="4" y="8" width="30" height="28" rx="6" fill="#ff7a8a"/></svg>
+          <div><b style="color:var(--gold)">Ластик</b>финальный проход: зашифрованный след затирается</div>
+        </div>
+      </div>
+      <div class="status" id="status"><strong>До удаления</strong>Квитанция на месте. Нажмите «Delete».</div>
+      <div class="summary" id="summary">
+        <strong>После: след зашифрован и безопасно затёрт в тестовой среде</strong>
+        <ul>
+          <li>Имя и ИИН (тестовые) нечитаемы</li>
+          <li>Финальный проход завершён</li>
+          <li>Посторонним читать нечего</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="b-del" id="bDel" type="button">1 · Нажать Delete</button>
+    <button class="b-tum" id="bTum" type="button" disabled>2 · Применить Тумар (шифрование)</button>
+    <button class="b-era" id="bEra" type="button" disabled>3 · Стереть ластиком (финальный проход)</button>
+    <button class="b-rst" id="bRst" type="button">Сбросить демо</button>
+  </div>
+  <div class="note">Учебная симуляция в песочнице: реальные файлы, диск и банк не затрагиваются. Все данные вымышленные.</div>
+</div>
+
+<script>
+/* ================= ЗВУК (Web Audio, без внешних файлов) ================= */
+const Snd=(()=>{
+  let ctx,master,calmBus,tenseBus,drone,droneGain,droneFilter;
+  let muted=false,vol=0.35,mode='calm',started=false;
+  let calmNext=0,calmI=0,tenseNext=0,tenseStart=0,timer=null,noiseBuf=null;
+  const CH=[[261.63,329.63,392,523.25],[220,261.63,329.63,440],[174.61,220,261.63,349.23],[196,246.94,293.66,392]];
+  const MEL=[659.25,523.25,698.46,587.33];
+  const BEAT=0.55;
+  const level=()=>muted?0:vol*0.4;
+
+  function init(){
+    if(ctx)return;
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    ctx=new AC();
+    master=ctx.createGain();master.gain.value=level();master.connect(ctx.destination);
+    calmBus=ctx.createGain();calmBus.gain.value=mode==='calm'?1:0;
+    tenseBus=ctx.createGain();tenseBus.gain.value=mode==='tense'?1:0;
+    const dl=ctx.createDelay(1);dl.delayTime.value=.34;
+    const fb=ctx.createGain();fb.gain.value=.3;
+    const wet=ctx.createGain();wet.gain.value=.35;
+    calmBus.connect(master);calmBus.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(master);
+    tenseBus.connect(master);
+    droneFilter=ctx.createBiquadFilter();droneFilter.type='lowpass';droneFilter.frequency.value=140;
+    droneGain=ctx.createGain();droneGain.gain.value=0;
+    droneFilter.connect(droneGain);droneGain.connect(tenseBus);
+    [[55,'sawtooth'],[55.7,'sawtooth'],[27.5,'sine']].forEach(([f,t])=>{
+      const o=ctx.createOscillator();o.type=t;o.frequency.value=f;o.connect(droneFilter);o.start();
+    });
+    const lfo=ctx.createOscillator();lfo.frequency.value=.12;
+    const lg=ctx.createGain();lg.gain.value=50;lfo.connect(lg);lg.connect(droneFilter.frequency);lfo.start();
+    const len=ctx.sampleRate*2;noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+    const d=noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    timer=setInterval(tick,100);
+    applyMode(true);
+  }
+  function piano(f,t,v,dur){
+    const g=ctx.createGain();g.connect(calmBus);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(v,t+.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    [[1,'sine',1],[2,'triangle',.22],[3,'sine',.05]].forEach(([m,type,a])=>{
+      const o=ctx.createOscillator();o.type=type;o.frequency.value=f*m;
+      const og=ctx.createGain();og.gain.value=a;o.connect(og);og.connect(g);
+      o.start(t);o.stop(t+dur+.05);
+    });
+  }
+  function thump(t,a){
+    const o=ctx.createOscillator();o.type='sine';
+    o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(42,t+.5);
+    const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(a,t+.08);g.gain.exponentialRampToValueAtTime(0.0001,t+.9);
+    o.connect(g);g.connect(tenseBus);o.start(t);o.stop(t+1);
+  }
+  function eerie(t,a){
+    [220,233.08].forEach(f=>{
+      const o=ctx.createOscillator();o.type='sine';o.frequency.value=f;
+      const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);
+      g.gain.linearRampToValueAtTime(a,t+1.6);g.gain.exponentialRampToValueAtTime(0.0001,t+3.6);
+      o.connect(g);g.connect(tenseBus);o.start(t);o.stop(t+3.7);
+    });
+  }
+  function tick(){
+    if(!ctx||ctx.state!=='running')return;
+    const now=ctx.currentTime,ahead=now+.35;
+    if(mode==='calm'){
+      if(calmNext<now)calmNext=now+.05;
+      while(calmNext<ahead){
+        const bar=Math.floor(calmI/8)%4,pos=calmI%8,ch=CH[bar];
+        piano(ch[[0,1,2,1,3,2,1,2][pos]],calmNext,.11,2.4);
+        if(pos===0){piano(ch[0]/2,calmNext,.09,3);piano(MEL[bar],calmNext+.02,.10,2.8)}
+        if(pos===4&&bar%2===1)piano(MEL[(bar+1)%4]*.75,calmNext,.07,2.4);
+        calmNext+=0.42;calmI++;
+      }
+    }else if(mode==='tense'){
+      const tn=Math.min(1,(now-tenseStart)/28);
+      droneGain.gain.setTargetAtTime(.05+.07*tn,now,1.5);
+      droneFilter.frequency.setTargetAtTime(130+90*tn,now,2);
+      if(tenseNext<now)tenseNext=now+.1;
+      while(tenseNext<ahead){
+        thump(tenseNext,.16+.14*tn);
+        if(Math.random()<.3)eerie(tenseNext+.5,.012+.012*tn);
+        tenseNext+=1.9-1.0*tn;
+      }
+    }
+  }
+  function applyMode(first){
+    if(!ctx)return;
+    const now=ctx.currentTime,tc=first?.05:.9;
+    calmBus.gain.setTargetAtTime(mode==='calm'?1:0,now,tc);
+    tenseBus.gain.setTargetAtTime(mode==='tense'?1:0,now,tc);
+    if(mode==='tense'){tenseStart=now;tenseNext=now+.2}
+    else{droneGain.gain.setTargetAtTime(0,now,1.2);calmNext=now+.4}
+  }
+  function sfx(kind){
+    if(!ctx||ctx.state!=='running')return;
+    const t=ctx.currentTime;
+    if(kind==='lock'){
+      [[523.25,0],[783.99,.14],[1046.5,.3]].forEach(([f,dt])=>{
+        const o=ctx.createOscillator();o.type='sine';o.frequency.value=f;
+        const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t+dt);
+        g.gain.linearRampToValueAtTime(.12,t+dt+.02);g.gain.exponentialRampToValueAtTime(0.0001,t+dt+.9);
+        o.connect(g);g.connect(master);o.start(t+dt);o.stop(t+dt+1);
+      });
+    }else if(kind==='swish'){
+      const s=ctx.createBufferSource();s.buffer=noiseBuf;
+      const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.Q.value=.9;
+      bp.frequency.setValueAtTime(500,t);bp.frequency.linearRampToValueAtTime(2200,t+1.9);
+      const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(.07,t+.3);
+      g.gain.linearRampToValueAtTime(0.0001,t+2);
+      s.connect(bp);bp.connect(g);g.connect(master);s.start(t);s.stop(t+2.1);
+    }
+  }
+  return{
+    mode:m=>{mode=m;applyMode(false)},
+    sfx,
+    isStarted:()=>started,
+    start(){
+      init();if(!ctx)return false;
+      const p=ctx.resume();
+      if(p&&p.then)p.then(()=>{started=ctx.state==='running';ui()});
+      started=ctx.state==='running';return true;
+    },
+    toggle(){
+      muted=!muted;
+      if(ctx)master.gain.setTargetAtTime(level(),ctx.currentTime,.1);
+      return muted;
+    },
+    vol(v){vol=v;if(ctx)master.gain.setTargetAtTime(level(),ctx.currentTime,.1)},
+    muted:()=>muted,
+    running:()=>!!ctx&&ctx.state==='running',
+    supported:()=>!!(window.AudioContext||window.webkitAudioContext)
+  };
+})();
+
+/* ================= ИНТЕРФЕЙС ================= */
+const $=id=>document.getElementById(id);
+const area=$('area'),receipt=$('receipt'),trace=$('trace'),tumar=$('tumar'),eraser=$('eraser'),sweep=$('sweep'),
+      status=$('status'),summary=$('summary'),tcap=$('tcap'),
+      bDel=$('bDel'),bTum=$('bTum'),bEra=$('bEra'),bRst=$('bRst'),
+      bMute=$('bMute'),vol=$('vol'),aHint=$('aHint'),aState=$('aState');
+const steps=[...document.querySelectorAll('.st')];
+const lines=[$('l1'),$('l2'),$('l3'),$('l4')];
+const orig=lines.map(l=>l.textContent);
+const glyphs='█▓▒░#@%&*?§¤×Ω≈∆µ01';
+let timers=[],busy=false,curMode='calm';
+
+function ui(){
+  bMute.textContent=Snd.muted()?'🔇 Звук: выкл':'🔊 Звук: вкл';
+  bMute.setAttribute('aria-pressed',Snd.muted());
+  aHint.style.display=Snd.running()?'none':'';
+  if(!Snd.supported()){aHint.textContent='Звук не поддерживается этим браузером';aHint.style.display=''}
+  aState.textContent=Snd.running()&&!Snd.muted()?(curMode==='calm'?'♪ спокойная мелодия':'♪ нарастающее напряжение'):'';
+}
+function setAudioMode(m){curMode=m;Snd.mode(m);ui()}
+function later(fn,ms){const t=setTimeout(fn,ms);timers.push(t);return t}
+function setStep(n){
+  steps.forEach((s,i)=>{s.classList.toggle('active',i===n);s.classList.toggle('done',i<n)});
+  document.body.className='s'+n;
+}
+function setStatus(t,d){status.innerHTML='<strong>'+t+'</strong>'+d}
+function scramble(s){return s.replace(/[^\s:]/g,()=>glyphs[Math.floor(Math.random()*glyphs.length)])}
+function scrambleAll(){lines.forEach((l,i)=>l.textContent=scramble(orig[i]))}
+
+/* Звук включается первым кликом в любом месте (политика автозапуска браузеров) */
+function firstGesture(){
+  if(Snd.supported())Snd.start();
+  ui();
+}
+['pointerdown','keydown','touchstart'].forEach(ev=>
+  window.addEventListener(ev,()=>{if(!Snd.running())firstGesture()},{passive:true}));
+
+bMute.onclick=e=>{e.stopPropagation();if(!Snd.running())Snd.start();Snd.toggle();ui()};
+vol.oninput=()=>Snd.vol(vol.value/100);
+
+bDel.onclick=()=>{
+  if(busy)return;busy=true;bDel.disabled=true;
+  receipt.classList.add('gone');
+  setAudioMode('tense');
+  later(()=>{
+    trace.classList.add('show');
+    area.classList.add('threat');
+    setStep(1);
+    setStatus('Delete нажат, но след остался','Квитанции не видно, а её фрагмент ещё лежит в «корзине» песочницы. Посторонние (рука и глаза) могут попытаться его прочитать.');
+    bTum.disabled=false;busy=false;
+  },700);
+};
+
+bTum.onclick=()=>{
+  if(busy)return;busy=true;bTum.disabled=true;
+  tumar.classList.remove('hide');tumar.classList.add('drop');
+  later(()=>{
+    Snd.sfx('lock');
+    trace.classList.add('enc');tcap.textContent='🔒 зашифровано Тумаром';
+    const iv=setInterval(scrambleAll,70);timers.push(iv);
+    later(()=>{
+      clearInterval(iv);scrambleAll();
+      tumar.classList.remove('drop');tumar.classList.add('pulse');tumar.style.opacity=1;
+      setStep(2);
+      setStatus('Тумар закрыл след','Текст превратился в нечитаемые блоки. Даже если посторонние найдут фрагмент, прочитать его они не смогут.');
+      bEra.disabled=false;busy=false;
+    },1300);
+  },800);
+};
+
+bEra.onclick=()=>{
+  if(busy)return;busy=true;bEra.disabled=true;
+  Snd.sfx('swish');
+  sweep.classList.add('run');eraser.classList.add('run');
+  const iv=setInterval(scrambleAll,70);timers.push(iv);
+  later(()=>lines.forEach(l=>l.style.opacity='.6'),600);
+  later(()=>lines.forEach(l=>l.style.opacity='.3'),1200);
+  later(()=>{
+    clearInterval(iv);
+    lines.forEach(l=>{l.textContent='';l.style.opacity=''});
+    lines[0].textContent='— — — — — — —';
+    sweep.classList.remove('run');eraser.classList.remove('run');
+    tumar.classList.remove('pulse','drop');tumar.classList.add('hide');tumar.style.opacity='';
+    trace.classList.remove('enc');trace.classList.add('wiped');
+    tcap.textContent='✓ стёрто';
+    area.classList.remove('threat');area.classList.add('safe');
+    setStep(3);
+    setStatus('После','Финальный проход выполнен: читать больше нечего.');
+    summary.classList.add('show');
+    setAudioMode('calm');
+    busy=false;
+  },2100);
+};
+
+bRst.onclick=()=>{
+  timers.forEach(t=>{clearTimeout(t);clearInterval(t)});timers=[];busy=false;
+  receipt.classList.remove('gone');
+  trace.classList.remove('show','enc','wiped');
+  tcap.textContent='⚠ остаточный след';
+  lines.forEach((l,i)=>{l.textContent=orig[i];l.style.opacity=''});
+  sweep.classList.remove('run');eraser.classList.remove('run');
+  tumar.classList.remove('drop','pulse');tumar.classList.add('hide');tumar.style.opacity='';
+  area.classList.remove('threat','safe');
+  summary.classList.remove('show');
+  setStep(0);
+  setStatus('До удаления','Квитанция на месте. Нажмите «Delete».');
+  bDel.disabled=false;bTum.disabled=true;bEra.disabled=true;
+  setAudioMode('calm');
+};
+
+setStep(0);ui();
+</script>
+</body>
+</html>
